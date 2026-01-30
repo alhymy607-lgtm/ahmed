@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حلم الحلا | متجر حلويات</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Segoe UI, Tahoma, Arial;
+  direction:rtl;
+  background:#fff0f5;
+}
+
+.hidden{display:none}
+
+header{
+  background:#ff9aa2;
+  color:white;
+  text-align:center;
+  padding:30px;
+}
+
+footer{
+  display:flex;
+  justify-content:space-between;
+  padding:10px 20px;
+  margin-top:20px;
+  background:#ffe6ef;
+  color:#555;
+  font-size:0.9em;
+  border-top:1px solid #ddd;
+}
+
+.box{
+  background:white;
+  max-width:420px;
+  margin:30px auto;
+  padding:20px;
+  border-radius:10px;
+  box-shadow:0 5px 15px rgba(0,0,0,.15);
+}
+
+input,textarea,button{
+  width:100%;
+  padding:10px;
+  margin:6px 0;
+  border-radius:6px;
+  border:1px solid #ddd;
+}
+
+button{
+  background:#ff6f91;
+  color:white;
+  border:none;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:hover{background:#ff4d6d;}
+
+.products{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:20px;
+  padding:20px;
+}
+
+.product{
+  background:white;
+  border-radius:10px;
+  padding:15px;
+  text-align:center;
+  box-shadow:0 5px 15px rgba(0,0,0,.1);
+}
+
+.product img{
+  width:100%;
+  height:auto;
+  border-radius:10px;
+  object-fit:cover;
+  max-height:250px;
+}
+
+.quantity-controls{
+  display:flex;
+  justify-content:center;
+  gap:5px;
+  margin:5px 0;
+}
+
+.cart{
+  position:fixed;
+  left:20px;
+  bottom:20px;
+  background:#ff6f91;
+  color:white;
+  padding:15px;
+  border-radius:10px;
+  width:300px;
+  max-height:80vh;
+  overflow:auto;
+}
+
+.admin{
+  max-width:700px;
+  margin:30px auto;
+  background:#fff1f3;
+  padding:20px;
+  border-radius:12px;
+}
+
+.logout-btn{
+  background:#ff4d6d;
+  margin-bottom:10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🍬 حلم الحلا</h1>
+<p>متجر حلويات إلكتروني</p>
+</header>
+
+<!-- تسجيل الدخول -->
+<div class="box" id="loginBox">
+<h2>تسجيل الدخول</h2>
+<input id="user" placeholder="اسم المستخدم">
+<input id="pass" type="password" placeholder="كلمة المرور">
+<button onclick="login()">دخول</button>
+</div>
+
+<!-- إنشاء حساب -->
+<div class="box" id="registerBox">
+<h2>إنشاء حساب جديد</h2>
+<input id="newUser" placeholder="اسم المستخدم">
+<input id="newPass" type="password" placeholder="كلمة المرور">
+<button onclick="register()">تسجيل</button>
+</div>
+
+<!-- المتجر -->
+<div id="shop" class="hidden">
+<div style="text-align:center; margin-bottom:10px;">
+  <button class="logout-btn" onclick="logoutUser()">تسجيل خروج</button>
+</div>
+<h2 style="text-align:center;color:#ff4d6d">المنتجات</h2>
+<div class="products" id="productList"></div>
+
+<div class="cart">
+<h3>🛒 السلة</h3>
+<ul id="cartItems"></ul>
+<p id="total">الإجمالي: 0 ريال</p>
+<button onclick="checkout()">دفع</button>
+<h3>📅 تقرير اليوم</h3>
+<ul id="dailyReport"></ul>
+</div>
+</div>
+
+<!-- لوحة الأدمن -->
+<div id="adminPanel" class="admin hidden">
+<h2 style="text-align:center;color:#ff4d6d">لوحة تحكم الأدمن</h2>
+<button onclick="logoutAdmin()" class="logout-btn">تسجيل خروج</button>
+
+<div id="adminProducts"></div>
+
+<h3>📊 تقرير المبيعات</h3>
+<ul id="report"></ul>
+<p id="income"></p>
+</div>
+
+<footer>
+  <div>تحت إشراف الدكتورة شروق الهمداني</div>
+  <div>أحمد طيب</div>
+</footer>
+
+<script>
+// المستخدمون
+const users=[
+  {u:"ali",p:"123456",role:"admin"},
+  {u:"salh",p:"123",role:"user"}
+];
+
+// المنتجات مع وصف وكود لتعقب الكمية
+let products=[
+  {name:"كعكة شوكولاتة",price:2500,qty:1000,img:"https://images.unsplash.com/photo-1601994448091-54b79a03a3f3",desc:"كعكة شوكولاتة لذيذة ومثالية للمناسبات"},
+  {name:"كب كيك فراولة",price:750,qty:1000,img:"https://images.unsplash.com/photo-1565958011702-44b1e7bfc1f3",desc:"كب كيك طازج بنكهة الفراولة"},
+  {name:"تشيز كيك",price:1800,qty:1000,img:"https://images.unsplash.com/photo-1625739300772-2b92e3dcac9f",desc:"تشيز كيك كريمي وخفيف"}
+];
+
+let cart=[];
+let sales=[];
+let currentUser = null;
+
+// تسجيل الدخول
+function login(){
+  let u=user.value;
+  let p=pass.value;
+  let found=users.find(x=>x.u===u && x.p===p);
+  if(!found){alert("بيانات الدخول غير صحيحة");return;}
+  loginBox.classList.add("hidden");
+  registerBox.classList.add("hidden");
+  currentUser = found;
+  found.role==="admin"?showAdmin():showShop();
+}
+
+// تسجيل خروج المستخدم العادي
+function logoutUser(){
+  if(confirm("هل تريد تسجيل الخروج؟")){
+    shop.classList.add("hidden");
+    loginBox.classList.remove("hidden");
+    registerBox.classList.remove("hidden");
+    cart=[]; renderCart();
+    currentUser = null;
+  }
+}
+
+// إنشاء حساب
+function register(){
+  let u=newUser.value.trim();
+  let p=newPass.value.trim();
+  if(!u||!p){alert("يرجى تعبئة جميع الحقول");return;}
+  if(users.find(x=>x.u===u)){alert("اسم المستخدم موجود مسبقاً");return;}
+  users.push({u,p,role:"user"});
+  alert("تم إنشاء الحساب بنجاح");
+  newUser.value=""; newPass.value="";
+}
+
+// عرض المتجر
+function showShop(){
+  shop.classList.remove("hidden");
+  renderProducts();
+}
+
+// عرض المنتجات
+function renderProducts(){
+  productList.innerHTML="";
+  products.forEach((p,i)=>{
+    productList.innerHTML+=`
+    <div class="product">
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      <p>${p.price} ريال</p>
+      <p>${p.desc}</p>
+      <p>المتوفر: ${p.qty}</p>
+      <div class="quantity-controls">
+        <button onclick="changeQty(${i},-1)">-</button>
+        <input type="number" min="1" max="${p.qty}" value="1" id="q${i}" style="width:50px; text-align:center;">
+        <button onclick="changeQty(${i},1)">+</button>
+      </div>
+      <button onclick="add(${i})">إضافة</button>
+    </div>`;
+  });
+}
+
+// التحكم بالكمية
+function changeQty(index, delta){
+  let input = document.getElementById("q"+index);
+  let val = parseInt(input.value);
+  val += delta;
+  if(val<1) val=1;
+  if(val>products[index].qty) val=products[index].qty;
+  input.value = val;
+}
+
+// السلة
+function add(i){
+  let q=+document.getElementById("q"+i).value;
+  if(q>products[i].qty){alert("الكمية غير متوفرة");return;}
+  
+  products[i].qty -= q;
+  cart.push({...products[i],q});
+
+  let today = new Date().toLocaleDateString();
+  sales.push({name:products[i].name,q,price:products[i].price,date:today});
+
+  renderCart(); renderProducts(); renderDailyReport();
+}
+
+function renderCart(){
+  cartItems.innerHTML="";
+  let sum=0;
+  cart.forEach(c=>{
+    cartItems.innerHTML+=`<li>${c.name} × ${c.q}</li>`;
+    sum+=c.q*c.price;
+  });
+  total.innerText="الإجمالي: "+sum+" ريال";
+}
+
+// التقرير اليومي
+function renderDailyReport(){
+  dailyReport.innerHTML="";
+  let today = new Date().toLocaleDateString();
+  let todaySales = sales.filter(s=>s.date === today);
+  if(todaySales.length===0){
+    dailyReport.innerHTML="<li>لا توجد مبيعات اليوم</li>";
+    return;
+  }
+  todaySales.forEach(s=>{
+    dailyReport.innerHTML+=`<li>${s.name} - ${s.q} قطعة - ${s.price*s.q} ريال</li>`;
+  });
+}
+
+// دفع السلة
+function checkout(){
+  if(cart.length===0){alert("السلة فارغة!"); return;}
+  alert("تم الدفع بنجاح");
+  cart=[]; renderCart(); renderDailyReport();
+}
+
+// الأدمن
+function showAdmin(){
+  adminPanel.classList.remove("hidden");
+  renderAdmin();
+}
+
+function renderAdmin(){
+  adminProducts.innerHTML="";
+  products.forEach((p,i)=>{
+    adminProducts.innerHTML+=`
+    <div class="box">
+      <input value="${p.name}" onchange="products[${i}].name=this.value">
+      <input type="number" value="${p.price}" onchange="products[${i}].price=+this.value">
+      <input type="number" value="${p.qty}" onchange="products[${i}].qty=+this.value">
+      <input value="${p.img}" onchange="products[${i}].img=this.value; renderProducts(); showSaveMsg()">
+      <textarea onchange="products[${i}].desc=this.value" rows="2">${p.desc}</textarea>
+    </div>`;
+  });
+  renderReport();
+}
+
+function showSaveMsg(){ alert("✔ احفظ التغييرات"); }
+
+function renderReport(){
+  report.innerHTML="";
+  let totalIncome=0;
+  sales.forEach(s=>{
+    report.innerHTML+=`<li>${s.name} - ${s.q} قطعة - ${s.price*s.q} ريال</li>`;
+    totalIncome+=s.q*s.price;
+  });
+  income.innerText="إجمالي الدخل: "+totalIncome+" ريال";
+}
+
+// تسجيل خروج الأدمن
+function logoutAdmin(){
+  if(confirm("هل تريد تسجيل الخروج؟")){
+    adminPanel.classList.add("hidden");
+    loginBox.classList.remove("hidden");
+    registerBox.classList.remove("hidden");
+    cart=[]; renderCart();
+    currentUser = null;
+  }
+}
+</script>
+
+</body>
+</html>
